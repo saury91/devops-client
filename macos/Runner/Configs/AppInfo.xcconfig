@@ -1,0 +1,9 @@
+// Application-level settings for the Runner target.
+
+PRODUCT_NAME = DevOps Client
+
+// The application's bundle identifier
+PRODUCT_BUNDLE_IDENTIFIER = io.github.devops-client
+
+// The copyright displayed in application information
+PRODUCT_COPYRIGHT = Copyright © 2026 DevOps Client. All rights reserved.

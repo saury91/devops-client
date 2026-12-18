@@ -1,66 +1,50 @@
-# devops-client build commands
+# devops-client build commands (Flutter desktop)
 
 set positional-arguments := true
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# 本机 sandbox-exec 不可用，SPM 解析会失败；工程已转为 CocoaPods-only，始终关闭 SPM
+export FLUTTER_SWIFT_PACKAGE_MANAGER := "false"
 
 # Install dependencies
 install:
-    pnpm install
+    flutter pub get
 
-# Run in dev mode (Tauri serves src/ on its built-in static server and watches changes)
+# Run on macOS in debug mode (hot reload)
 dev:
-    pnpm run dev
+    flutter run -d macos
 
-# Run a debug build for current platform without file watcher — quick launch for testing
+# Build a debug app for macOS — quick launch for testing
 debug:
-    pnpm tauri dev --no-watch
+    flutter build macos --debug
 
-# Build for macOS ARM64 (local dev)
+# Build a release app for macOS
 build:
-    pnpm run build:mac-arm
+    flutter build macos --release
 
-# Build for macOS x64
-build-mac-x64:
-    pnpm run build -- --target x86_64-apple-darwin
-
-# Build both macOS architectures (Windows and Linux are built in CI)
-build-all:
-    pnpm run build -- --target aarch64-apple-darwin
-    pnpm run build -- --target x86_64-apple-darwin
-
-# Run cargo check on Rust backend
+# Static analysis + lints
 check:
-    cd src-tauri && cargo check
+    flutter analyze
 
-# Run cargo fmt
+# Formatter verification (does not rewrite files)
 fmt:
-    cd src-tauri && cargo fmt
+    dart format --output=none --set-exit-if-changed lib test
 
-# Run cargo clippy.
-# 必须带 --all-targets：CI 用的是 `--all-targets`，少了它就不会检查测试代码，
-# 于是本地 lint 全绿、CI 却在 tests 里报错。
-lint:
-    cd src-tauri && cargo clippy --all-targets -- -D warnings
-
-# Run the Rust test suite
+# Run Dart tests
 test:
-    cd src-tauri && cargo test
+    flutter test
 
 # Everything CI will check, in CI order
-ci: check fmt test lint
+ci: check fmt test
 
 # Clean build artifacts
 clean:
-    rm -rf src-tauri/target
-    rm -rf node_modules
+    rm -rf build .dart_tool macos/Pods macos/Flutter/ephemeral \
+        windows/flutter/ephemeral linux/flutter/ephemeral
 
-# Full build flow: check, then build
-verify: check build
+# Full build flow: check, test, then build
+verify: check fmt test build
 
-# Open the built app
+# Open the built macOS app
 run:
-    open src-tauri/target/aarch64-apple-darwin/release/bundle/macos/DevOps\ Client.app
-
-# Regenerate app + tray icons for every platform from scripts/gen-icons.py
-# (edit the SVG/geometry there instead of touching the PNGs by hand)
-icons:
-    python3 scripts/gen-icons.py
+    open "build/macos/Build/Products/Release/DevOps Client.app"

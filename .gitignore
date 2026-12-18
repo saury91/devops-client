@@ -1,8 +1,4 @@
-# Dependencies
-node_modules/
-
 # Build output
-src-tauri/target/
 dist/
 
 # IDE
@@ -10,6 +6,7 @@ dist/
 .vscode/
 *.swp
 *.swo
+*.iml
 
 # Claude Code — 本机个人权限配置（含本机绝对路径），不入库
 .claude/settings.local.json
@@ -25,9 +22,17 @@ Thumbs.db
 *.log
 logs/
 
-# Tauri generated schemas
-src-tauri/gen/schemas/
-
 # Env
 .env
 .env.local
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+macos/Pods/
+macos/Flutter/ephemeral/
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/

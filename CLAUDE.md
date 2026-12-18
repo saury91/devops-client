@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-DevOps Client — Tauri v2 桌面设备认证代理。作为 Web 后端服务的配套客户端，提供设备指纹注册、客户端心跳、安全打开 Web 工作台（含设备证明引导票据）、系统托盘常驻和国际化（中/英）能力。
+DevOps Client — Flutter Desktop 原生桌面设备认证代理。作为 Web 服务的配套客户端，提供设备身份注册、客户端心跳、安全打开 Web 工作台、系统托盘常驻和国际化（中/英）能力。
+
+本仓库已从 Tauri v2 重写为 Flutter Desktop；旧 Tauri 实现文件（`src/`、`src-tauri/`、`package.json`、`pnpm-lock.yaml` 等）已移除，Flutter 工程是唯一实现。
 
 ---
 
@@ -8,79 +10,65 @@ DevOps Client — Tauri v2 桌面设备认证代理。作为 Web 后端服务的
 
 | 层 | 技术 |
 |---|------|
-| 壳 | Tauri v2 (Rust) |
-| UI | 纯 HTML/CSS/JS（WebView 渲染，无打包工具） |
-| HTTP 服务 | Axum（本地 HTTP） |
-| HTTP 客户端 | Reqwest |
-| 设备指纹 | ed25519-dalek + SHA-256 |
-| 本地加密 | AES-256-GCM（`crypto.rs`，用于凭据本地保护） |
-| i18n | 自研（LazyLock + HashMap / JSON） |
-| 打包 | Tauri Bundler → DMG / MSI / AppImage / DEB |
+| 壳 / UI | Flutter Desktop（Material，深色自绘主题） |
+| 状态 | `ChangeNotifier`（`AppController`） |
+| 窗口 / 托盘 | `window_manager`、`tray_manager` |
+| HTTP 客户端 | `package:http` |
+| 设备身份 | Ed25519（`cryptography`）+ SHA-256 |
+| 本地加密 | 本地配置加解密（`crypto_service.dart`，兼容旧版格式） |
+| i18n | 自研 map 表（`i18n.dart`） |
+| 打包 | `flutter build macos/windows/linux`，CI 产出 dmg / zip / tar.gz |
 
 ---
 
 ## 项目结构
 
 ```
-src/                          # 前端（WebView UI）
-├── index.html                # Shell 页面（data-i18n 属性）
-├── css/styles.css            # 深色主题样式
-├── fonts/                    # 本地字体（Inter / JetBrains Mono）
-├── js/
-│   ├── app.js                # 入口：视图切换、启动流程、退出逻辑
-│   ├── api.js                # Tauri IPC 封装
-│   ├── i18n.js               # 前端 i18n 引擎
-│   ├── avatar.js             # 默认头像 SVG 生成
-│   └── views/
-│       ├── login.js          # 登录表单逻辑
-│       ├── panel.js          # 已连接面板：用户信息、日志、工作台入口
-│       ├── background.js     # 动态背景（网格/粒子）
-│       ├── wave.js           # 监视器圆球水波纹动画
-│       └── settings.js       # 设置页（预留）
-└── locales/
-    ├── en.json               # 英文翻译
-    └── zh.json               # 中文翻译
-
-src-tauri/                    # Tauri Rust 后端
-├── Cargo.toml
-├── tauri.conf.json           # 窗口、托盘、CSP、打包目标
-└── src/
-    ├── main.rs               # 入口：窗口、托盘、生命周期、全局快捷键
-    ├── lib.rs                # 模块声明
-    ├── commands.rs           # 全部 Tauri IPC 命令
-    ├── state.rs              # HeartbeatState
-    ├── config.rs             # Config 结构体 + 读写（~/.devops-client/config.json，AES 加密）
-    ├── fingerprint.rs        # ED25519 + SHA256 设备指纹
-    ├── crypto.rs             # AES-256-GCM 本地加密/解密
-    ├── auth.rs               # Reqwest HTTP 客户端 + 设备认证 API
-    ├── error.rs              # AppError（带 i18n 消息）
-    └── i18n.rs               # 语言检测 + 翻译表
+lib/
+├── main.dart                   # 入口：窗口、托盘、退出拦截、页面切换
+├── core/
+│   ├── models.dart             # AppConfig 等数据模型
+│   ├── paths.dart              # 本地数据目录解析（DEVOPS_CLIENT_DIR 可覆盖）
+│   ├── crypto_service.dart     # 本地配置加解密（兼容旧版格式）
+│   ├── config_service.dart     # 配置读写、错误日志滚动
+│   ├── identity_service.dart   # 设备身份、指纹、密钥导入导出
+│   ├── machine.dart            # 机器标识 / 系统 / 硬件信息
+│   ├── api_client.dart         # 平台 HTTP 接口封装
+│   ├── heartbeat_service.dart  # 心跳与状态处理
+│   ├── updater_service.dart    # 更新检查、下载、校验、启动安装包
+│   ├── i18n.dart               # zh/en 文案表
+│   └── app_controller.dart     # 业务编排与界面状态
+└── ui/
+    ├── theme.dart / widgets.dart
+    ├── shell.dart              # 外壳、浮层宿主、toast、入场动画
+    ├── splash_view.dart / login_view.dart / panel_view.dart
+    └── dialogs.dart            # 设置、修改密码、设备信息、诊断
+macos/  windows/  linux/        # 平台宿主工程
+test/core_test.dart             # 单元测试
+test/ui_overlay_test.dart       # 浮层布局回归测试
 ```
 
 ---
 
 ## 命令
 
-使用 [just](https://github.com/casey/just) 执行任务（见 `justfile`）：
+使用 [just](https://github.com/casey/just)（见 `justfile`）：
 
 ```bash
-just install    # pnpm install
-just dev        # Tauri dev 模式（带热重载）
-just debug      # Tauri dev --no-watch（快速启动测试）
-just build      # 构建 macOS ARM64 DMG
-just build-mac-x64  # 构建 macOS x64
-just build-all  # CI：构建所有平台
-just check      # cargo check（仅类型检查）
-just fmt        # cargo fmt
-just lint       # cargo clippy -- -D warnings
-just clean      # 清理构建产物
-just verify     # check + build
-just run        # 打开构建后的 App
+just install    # flutter pub get
+just dev        # flutter run -d macos（热重载）
+just debug      # flutter build macos --debug
+just build      # flutter build macos --release
+just check      # flutter analyze
+just fmt        # dart format --output=none --set-exit-if-changed lib test
+just test       # flutter test
+just ci         # check + fmt + test（与 CI 一致）
+just verify     # check + fmt + test + build
+just clean      # 清理 Flutter 构建产物
+just run        # 打开构建好的 Release app
 ```
 
-`just dev`（`tauri dev`）下 app 进程归 tauri-cli 管理：手动 kill 掉 app 会被重新拉起 —— 只要 watcher 认为有变化
-（保存任何文件、改配置、Rust 重编），CLI 就会杀掉旧进程再 spawn 一个新的，看起来像"杀不死"。想手动杀 app 做冷启动
-测试，用 `just debug`（`--no-watch`）；要停掉整条 dev 链，回到跑 `just dev` 的终端 Ctrl+C。
+`justfile` 已导出 `FLUTTER_SWIFT_PACKAGE_MANAGER=false`：本机/CI 的 macOS 工程均为 CocoaPods-only，直接运行 `flutter build macos` 前也要设置该变量。
 
 ---
 
@@ -90,197 +78,85 @@ just run        # 打开构建后的 App
 
 | 模块 | 职责 |
 |------|------|
-| `main.rs` | 入口：窗口创建、系统托盘、生命周期事件、窗口拖拽/关闭行为 |
-| `commands.rs` | 所有 `#[tauri::command]` IPC 处理器 |
-| `state.rs` | 状态管理：心跳状态、当前 fingerprint |
-| `config.rs` | 配置读写：`~/.devops-client/config.json`（AES-256-GCM 加密） |
-| `fingerprint.rs` | 设备指纹：ED25519 密钥对 + SHA256 |
-| `crypto.rs` | 本地 AES-256-GCM 加密，密钥由机器 UUID + 用户名派生 |
-| `auth.rs` | API 客户端：`login-device`、`auto-login`、`device-status`、`create-exchange-token`、`get-user-info` |
-| `error.rs` | 错误类型：带 i18n 消息的 AppError |
-| `i18n.rs` | 国际化：Lang 枚举、语言检测、翻译函数 |
+| `main.dart` | 窗口创建/尺寸/居中、托盘初始化、关闭隐藏到托盘、退出拦截、按页面切换视图 |
+| `app_controller.dart` | 启动初始化、登录/自动登录、心跳回调、工作台打开、设置/改密/设备信息/诊断/更新状态 |
+| `config_service.dart` | 读写加密配置、记录并滚动错误日志 |
+| `identity_service.dart` | 读取/生成设备密钥文件，计算指纹，导入导出密钥 |
+| `crypto_service.dart` | 与旧版客户端二进制兼容的本地配置加解密 |
+| `heartbeat_service.dart` | 心跳循环、会话静默重建、连续失败回调 |
+| `api_client.dart` | 服务端接口封装 |
+| `updater_service.dart` | 读取 GitHub Releases `latest.json`，下载并校验 SHA-256 后启动安装包 |
+| `i18n.dart` | 中英双语字符串与系统语言检测 |
 
 ### 启动流程
 
 ```
 main()
-  → 生成/读取设备指纹
-  → 检测系统语言
-  → 创建主窗口（360×320，深色主题，无边框可拖拽）
-  → 配置系统托盘（左键显示、菜单打开/退出）
-  → 注册 IPC 命令
-  → 前端加载 config.json，若有缓存 token 则尝试自动登录
+  → windowManager 初始化 + 初始窗口 360×320
+  → runApp
+  → initState: 注册窗口/托盘监听
+  → 首帧后: 初始化托盘 + controller.init()
+  → init: 读取版本、本地配置、语言与设备指纹
+  → 有可用会话则尝试自动登录，否则显示登录页
+  → 3 秒兜底显示窗口，避免异常时窗口永不出现
 ```
-
-### 登录流程
-
-```
-UI 表单 → API.doLogin(url, user, pass, deviceName)
-  → Rust POST /api/auth/login-device（携带 fingerprint、os、clientVersion、deviceInfo）
-  → 成功:
-    → 保存 config.json（serverUrl、token、fingerprint、loginAt 等，AES 加密）
-    → 启动心跳（每 30s POST /api/auth/device-status，Header X-Session-Id）
-    → 切换到已连接面板
-  → pending: 显示"需要管理员审批"
-  → error: 显示服务端错误信息
-```
-
-### 打开工作台
-
-```
-点击面板"工作台"圆球
-  → Rust POST /api/auth/create-exchange-token（X-Session-Id）
-  → 获取 exchangeToken
-  → 系统浏览器打开 /api/auth/exchange-token?exchangeToken=...
-  → 后端校验原 session → 新建浏览器独立 session → 写入 SESSION_ID cookie
-  → 按账号类型重定向：普通账号 → /dashboard，管理账号 → /index
-```
-
-点击期间设置 `_openingBrowser` 防抖，防止重复打开。
 
 ### 心跳与离线策略
 
-- 心跳每 30 秒调用 `/api/auth/device-status`，携带 `X-Session-Id` 和 `fingerprint`（间隔常量 `HEARTBEAT_INTERVAL_SECS`）
-- 服务端校验 fingerprint 与 session 是否匹配：
-  - 匹配：renewal 当前 session 及同 fingerprint 的所有 browser session
-  - 不匹配：立即失效当前 session，并踢掉 fingerprint 所属用户的所有 session
-- 客户端状态处理：
-  - `Active` / `Pending`：失败计数清零
-  - `Revoked`：发送 `device-revoked` 事件并退出应用
-  - `SESSION_INVALID`：先用指纹静默重建会话（`renew_session`），成功发 `session-renewed` 并清零失败计数；重建失败发 `connection-lost`
-  - `FINGERPRINT_MISMATCH`：安全事件（该会话不属于本机），不做免密重建、不再重试心跳；写 `error.log` 并发送 `device-identity-mismatch`
-  - 其他 `Error` / `NotFound` 或网络错误：累计失败，达到 3 次后发送 `connection-lost`
-- 前端收到 `connection-lost` / `device-identity-mismatch` 后调用 `_doLogout()`：停止心跳、清除 token、回填账号密码并返回登录页
+- 心跳按服务端返回状态处理：正常则维持在线；设备被撤销时提示并退出；会话失效时尝试静默重建；设备身份不匹配时停止心跳并提示重新登录；连续失败达到阈值后回到登录页
+- 退出前通知服务端下线；崩溃或断网由心跳超时兜底
+- 具体接口路径、字段与状态值以 `api_client.dart` / `heartbeat_service.dart` 为准，不在文档中展开
 
-### 安全模型
+### 设备身份
 
-1. 用户通过密码登录 → 服务端创建 session，客户端保存 token
-2. 打开工作台时签发一次性 exchange-token → 服务端据此建立浏览器会话，并随响应下发
-   工作台设备证明的 challenge 与 nonce
-3. 浏览器用不可导出的 WebCrypto 密钥对登记公钥并持续签名心跳 →
-   服务端刷新「已证明」标记，`AuthInterceptor` 每请求只读这个标记
-4. 心跳持续上报 → 刷新设备在场状态，设备被撤销或服务端 session 失效时客户端立即退出
-5. Cookie 拷到其他机器 → 缺少匹配的私钥（签不出有效签名）或设备不在场 → 服务端拦截请求并失效对应 session
-6. fingerprint 与 session 不匹配 → 双杀：当前 session 失效 + fingerprint 所属用户全部 session 失效
-
-### 指纹算法
-
-```
-raw = systemUUID + "/" + hostname + "/" + base64url(ed25519_pubkey)
-fingerprint = SHA256(raw) → 64 位小写 hex
-```
-
-密钥持久化在 `~/.devops-client/device.key`（JSON: `{seed, pub}`）。
+设备身份与指纹算法需与旧版客户端保持一致，实现位于 `identity_service.dart`；持久化在本地数据目录中，不要修改算法或格式。
 
 ---
 
 ## 数据与配置
 
-所有本地数据位于 `~/.devops-client/`：
+本地数据位于用户目录下的 `.devops-client/`（`DEVOPS_CLIENT_DIR` 可覆盖，用于测试隔离），包含设备密钥、加密配置与错误日志。
 
-```
-.devops-client/
-├── device.key          # ED25519 设备密钥（明文 JSON）
-└── config.json         # AES-256-GCM 加密缓存（非明文，请勿手动编辑）
-```
-
-- `config.json` 使用 AES-256-GCM 加密，密钥由机器 UUID + 当前用户名派生，换机器无法解密。
-- 如需迁移配置，必须重新登录。
+- 所有本机敏感信息加密保存，禁止明文落盘
+- 必须与旧版实现保持兼容，老用户升级无需重新登录/审批
+- 新增配置字段时保持兼容旧版本序列化格式
+- 禁止在代码、文档、日志或提交中写入真实账号、密码、密钥、token、服务器地址、内网 IP 等隐私信息
 
 ---
 
 ## i18n
 
-### 添加语言
-
-1. 创建 `src/locales/{code}.json`（key 与 en.json 一致）
-2. 在 `i18n.rs` 的 `i18n_map!` 宏中添加对应翻译
-3. 在 `i18n.rs` 的 `detect_lang()` 中添加语言检测逻辑
-
-### 前端用法
-
-```html
-<span data-i18n="login.title">Fallback text</span>
-```
-
-JS: `I18n.t('login.title')`
-
-### Rust 用法
-
-```rust
-let msg = i18n::t(lang, "login.failed");
-```
+- 文案集中在 `lib/core/i18n.dart` 的 `_zh` / `_en` 表，新增 key 两边同步
+- 设置页切换语言会写入本地配置，并立即更新界面与托盘菜单
 
 ---
 
-## 打包与跨平台
+## 平台与打包
 
-- `tauri.conf.json` 中 `bundle.targets` 使用 `"all"`，CI 各平台会自动构建该平台支持的所有安装包。
-- macOS 本地构建：`just build`（ARM64）、`just build-mac-x64`（x64）。
-- Windows / Linux 构建需在对应平台（或 CI）运行。
+- macOS 宿主：`PRODUCT_NAME = DevOps Client`、部署目标 12.0、App Sandbox 关闭（需读写本地数据目录）
+- `macos/Runner/AppDelegate.swift`：
+  - `applicationShouldTerminate` 首次拦截并通知 Dart 侧完成离线通知/清理后退出
+  - `applicationShouldHandleReopen` 在无可见窗口时恢复显示窗口
+- 窗口固定宽度 360，内容高度按页面 320（启动/自动登录）/ 408（登录）/ 600（面板）；macOS 隐藏系统标题栏，保留关闭/最小化按钮并隐藏缩放按钮
+- 关闭窗口为隐藏到托盘，只有托盘菜单「退出」或面板退出才真正退出
+- 图标资源：`assets/app-icon.png`、`assets/tray-template.png`（macOS 模板图，纯黑 + alpha）；平台工程中的图标已就位
 
-### 图标资产
+### 关于 Swift Package Manager
 
-`src-tauri/icons/` 下所有 PNG/ICNS/ICO **都是生成物，不要手改**。唯一源文件是
-`src-tauri/icons/app-icon.svg` 与 `tray-template.svg`，由 `scripts/gen-icons.py` 生成：
+macOS 工程为 CocoaPods-only（已移除 swiftpm 集成产物，`Podfile` 固定 macOS 12.0）。本机 `sandbox-exec` 不可用导致 Flutter 自动添加 SPM 集成失败，因此所有 `flutter build macos` 命令都必须带 `FLUTTER_SWIFT_PACKAGE_MANAGER=false`（justfile 已处理）。
 
-```bash
-just icons          # = python3 scripts/gen-icons.py
-```
-
-脚本负责：写 SVG 与 `icon-manifest.json` → 调 `tauri icon` 栅格化全平台图标 → 单独渲染托盘 PNG。
-
-几条必须知道的约束：
-
-- **标记语义**：云（数据云 / 云管平台）+ 环绕轨道环 + 掠过的光带 + 一串下落的 `0/1`
-  （上下行数据流）。改图时不要丢掉这个语义组合
-- **别做"云 + 竖直等长线条"**：那是"下雨"图标，语义会跑偏。数据位必须与云体分离、有明暗渐变
-- **`0/1` 画成矢量字形、不依赖字体**：resvg 栅格化时找不到字体会退化成方块；且必须**保持直立**，
-  顺着环的切线旋转会让环底部的数字上下颠倒
-- **数据位与光带并行、不相交**：压在光带上会被切断，两层信息互相干扰
-- **云体暗部不能压到背景明度**：曾出现轮廓多处对比差 < 10（右侧穹顶只有 1.2），Dock 里整朵云糊成一片。
-  现在靠两件事保证剪影：① 云体渐变暗部不深于 `#25405F`；② `cloud_edge()` 先把云体并集外扩
-  `CLOUD_EDGE` px 铺一层淡蓝白，再叠正常云体 → 外缘留一圈极淡边光。改云体颜色/尺寸后
-  要重新量一遍轮廓对比（内侧点 vs 外侧 40px 的背景，亮度差应 > 30）
-- **`tauri icon` 不加任何圆角遮罩**（纯栅格化），Apple 的圆角方底必须画进源图。脚本用超椭圆
-  （n=5）拟合 Apple 连续圆角，主体 824×824 居中于 1024 画布（Apple 图标网格），Windows/Linux 共用这套几何
-- **图标里不放文字**（除 `0/1` 这种图形化数据位）：16px 下文字必然糊成一团
-- **托盘图标是 macOS 模板图**（`tray-template.png`：纯黑 + alpha，44px = 22pt@2x），配合 `main.rs` 的
-  `icon_as_template(true)` 由系统按明暗主题自动着色。**不要改回硬编码白色**——浅色菜单栏下白色图标会直接消失。
-  托盘只保留**云体剪影**：菜单栏图标 16~22pt，环会缩成发丝、`0/1` 会变成脏点
-- iOS 图标不允许透明（App Store 会拒），`icon-manifest.json` 的 `bg_color` 负责兜底品牌深色底
-- 改了图标后如果 macOS 仍显示旧图，清一次图标缓存（见下）
-
-### macOS 图标缓存
-
-替换 `src-tauri/icons/` 后若 Dock/启动台仍显示旧图标：
-
-```bash
-rm -rf /private/var/folders/*/*/*/com.apple.dock.iconcache
-rm -rf /private/var/folders/*/*/*/com.apple.iconservices.store
-killall Dock
-killall Finder
-```
+另外 `Release.xcconfig` 设置了 `ARCHS = $(NATIVE_ARCH_ACTUAL)`：Flutter 3.44 的 `release_unpack_macos` 对多架构 fat framework 调用多参数 `lipo -verify_arch`，新版 Xcode lipo 不接受，Release/Profile 只能构建当前机器架构。
 
 ---
 
 ## 注意事项
 
-- Public repo — 代码中**禁止**包含公司/服务器/内部信息
-- 服务器地址由用户手动输入，加密缓存于 `~/.devops-client/config.json`
-- 关闭窗口 = 隐藏到托盘，只有托盘菜单"退出"才真正退出
-- 主窗口是 `visible: false`，由前端把视图、语言、尺寸都就绪后调用 `show_main_window` 显示（`app.js` 的 `revealWindow`），避免出现 webview 未绘制时的纯色空窗；`app.js` 在 `DOMContentLoaded` 里留有兜底定时器，即使启动流程出异常窗口也不会永远不显示
-- **窗口按平台在 Rust 里创建**（`tauri.conf.json` 的 `windows` 是空数组，`main.rs` setup 里分叉），因为窗口形态只能在创建时决定（`transparent` 没有运行时 setter）：
-  - **macOS 走 App Store 合规路径**：`decorations(true)` + `TitleBarStyle::Overlay` + 原生标题置空。圆角、阴影、红绿灯全是系统公开 API 给的，**Cargo.toml 不要加 `macos-private-api`**（private API 会上不了 App Store）。Overlay 下系统仍会居中绘制原生标题文字，跟前端自绘标题叠成重影，所以标题必须传空串
-  - **Windows 走透明窗口**：`decorations(false)` + `transparent(true)` + `shadow(false)`，圆角由 CSS 画。`shadow` 不能开——DWM 阴影跟矩形框走且附赠 1px 白边
-  - 前端用 `html[data-os]` 配合：macOS 下 `--radius-window: 0`、隐藏自绘交通灯和 `#app-shell::after` 贴边描边、**并给 `html` 上不透明底色 `--bg`**；Windows 保留前两样且 html/body 保持透明（圆角靠它）
-  - macOS 必须显式设**窗口背景色**（`main.rs` 里 `set_background_color`，即 NSWindow.backgroundColor）。macOS 这条路径窗口是不透明的，改尺寸时新露出的那条边由**窗口服务器**先用窗口背景色填充，而 NSWindow 默认背景是浅色 —— 不设就会每次改尺寸底部闪一下白（登录后切面板那一下最明显，见 2026-10-15 反馈）。**只给 macOS 设**：Windows 下任何非 0 alpha 会被强制成不透明，设了圆角就没了
-  - macOS 的标题栏是**两列网格**（自绘灯组 `display:none` 后子元素少一个，沿用三列网格会整体前移一格，标题撞红绿灯区）；`padding-left: 76px` 预留原生灯位，标题左对齐
-  - 窗口固定尺寸，macOS 的绿色缩放按钮（zoom）被禁用后会渲染成黑色圆点，`main.rs` 建窗后已用 `standardWindowButton(NSWindowButton::ZoomButton) + setHidden(true)` 隐藏（公开 AppKit API）；自绘交通灯（`.win-actions`）里就**不要**再加关闭/最小化之外的东西
-- **窗口是透明的（仅 Windows）**。窗口可见形状由 `#app-shell` 决定（圆角 + 底色 `--bg`），因此 body 必须 `background: transparent`，**任何一处给 html/body 上底色都会让圆角失效**（macOS 例外，见上：macOS 的圆角由系统给，需要不透明底色）
-- **登录页的 `.terminal-shell` 必须 `height: auto`，不能 `height: 100%`**。登录页窗口高度是「贴合内容」算出来的（`app.js` 的 `measureLoginHeight`）：shell 一旦撑满窗口，量到的就是当前窗口高度 —— 自我引用，于是登录页被面板的 600 撑过一次后再也回不去（登出后窗口仍是面板高度、内容顶在上面、下方空一大片，见 2026-10-15 反馈）。配套：`.view#login-view` 用 `align-items: flex-start`，且测量只能取 `shell.offsetHeight`（`getBoundingClientRect()` 会被 `.view.active` 入场动画的 transform 缩放）
-- 圆角半径走 `--radius-window` 令牌。内层 `.terminal-shell` 必须复用同一个变量——两者是同心关系，半径不一致时内描边会在转角被外壳裁断
-- 窗口尺寸常量集中在 `app.js` 顶部（`WINDOW_W` / `PANEL_H` / `SPLASH_H` / `LOGIN_MIN_H`）。面板高度按最矮的 Windows 场景取上限：1366×768 机器在 125% 缩放下逻辑高度约 614，再高会被屏幕切掉底部
-- 前端无打包工具，JS 通过全局变量（`API` / `I18n` / `App` / `LoginView` / `Panel` / `Wave` / `Background` / `AvatarUtil`）通信
-- 心跳必须在登录成功后启动，登出/连接丢失时务必停止，避免无效请求
-- 退出前调用 `/api/auth/device-offline` 通知服务端下线；客户端崩溃/断网时由心跳中断（在场标记超时）兜底
+- Public repo — 文档与代码中**禁止**包含公司、服务器、内网地址、测试账号、密码、密钥等任何内部/隐私信息
+- 服务器地址由用户手动输入，仅保存在本地加密配置中
+- 心跳必须在登录成功后启动，登出/连接丢失时务必停止
+- 退出前通知服务端下线
+- 修改 `AppConfig`、`crypto_service.dart` 或 `identity_service.dart` 后必须跑 `just test`，并确认旧本地数据仍可读取
+- 发版时版本号需同步三处：`pubspec.yaml` 的 `version`、`lib/core/machine.dart` 的 `_clientVersion`、`lib/core/identity_service.dart` 的 `buildVersion`；CI 会校验 `v*` tag 与 `pubspec.yaml` 一致
+- `.github/workflows/build.yml`：tag 触发三平台构建并生成 `latest.json` 创建 Release；产物为 dmg（darwin-aarch64）/ tar.gz（linux-x86_64）/ zip（windows-x86_64）
+- 本机 `.claude/`、`.workbuddy/`、`logs/` 等包含个人环境信息的目录已被 `.gitignore` 忽略，禁止强制加入版本库
+- 单实例锁尚未实现；Windows/Linux 尚未做本机实机验证

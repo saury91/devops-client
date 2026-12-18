@@ -1,0 +1,6 @@
+#include "../../Flutter/Flutter-Release.xcconfig"
+#include "Warnings.xcconfig"
+
+// Flutter's release_unpack_macos calls `lipo -verify_arch` with multiple
+// architectures, which current Xcode's lipo rejects. Build the native arch.
+ARCHS = $(NATIVE_ARCH_ACTUAL)

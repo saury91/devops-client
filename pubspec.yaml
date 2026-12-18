@@ -1,0 +1,43 @@
+name: devops_client
+description: "Desktop agent for DevOps platform device authentication"
+publish_to: 'none'
+version: 0.2.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.7
+  cryptography: ^2.9.0
+  file_selector: ^1.0.3
+  http: ^1.6.0
+  package_info_plus: ^10.2.2
+  tray_manager: ^0.5.3
+  url_launcher: ^6.3.3
+  window_manager: ^0.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/app-icon.png
+    - assets/tray-template.png
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter-latin-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/inter-latin-600-normal.ttf
+          weight: 600
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/jetbrains-mono-latin-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/jetbrains-mono-latin-600-normal.ttf
+          weight: 600

@@ -1,48 +1,41 @@
 # DevOps Client
 
-基于 Tauri v2 的桌面设备认证代理。客户端负责设备指纹绑定、工作台一次性票据签发与心跳保活，为“仅在当前机器可用”提供本机侧的依据。
+基于 Flutter Desktop 的原生桌面设备认证代理（macOS / Windows / Linux）。客户端负责设备身份绑定、工作台授权打开与心跳保活，为“仅在当前机器可用”提供本机侧依据。
+
+本版本由原 Tauri 客户端原生重写，旧实现相关文件已移除，仓库只保留 Flutter 工程；本地数据目录保持兼容，老用户升级后无需重新登录或重新审批设备。
 
 ## 客户端流程
 
 ```
 登录 / 自动登录
-  → 加密保存配置（serverUrl、token、loginAt 等）
-  → 启动 30 秒心跳
+  → 加密保存本地配置
+  → 启动定时心跳
   → 进入已连接面板
 ```
 
 点击面板“工作台”圆球时：
 
 ```
-申请一次性 exchange-token（服务端同时下发工作台设备证明的 challenge 与 nonce）
-  → 交给系统默认浏览器打开工作台
-  → 浏览器用不可导出的 WebCrypto 密钥对登记并持续签名心跳
+向服务端申请一次性访问票据
+  → 在系统默认浏览器中打开工作台
+  → 由服务端完成设备证明与会话校验
 ```
 
-客户端不再需要监听本地端口，在线状态由心跳维持。工作台的设备证明由浏览器侧完成：
-私钥只存在浏览器本地，Session Cookie 被拷到其它机器后签不出有效签名，会话会在证明窗口到期后失效。
-
-心跳按收到的状态执行不同动作：
-
-- `Active` / `Pending`：失败计数清零
-- `Revoked`：提示“设备已被撤销”并退出应用
-- `SESSION_INVALID`：用设备指纹静默重建会话（正常情况下用户无感）
-- `FINGERPRINT_MISMATCH`：安全事件（该会话不属于本机），不做免密重建、不再重试心跳，提示重新登录
-- 其他错误/网络异常：累计失败，达到 3 次后返回登录页
+心跳用于保活与状态同步：正常时维持在线；设备被撤销或会话失效时按服务端返回结果退出、静默重建会话或提示重新登录。
 
 ---
 
 ## 功能特性
 
-- **设备绑定** — ED25519 + SHA256 生成设备指纹
-- **设备审批** — 新设备首次登录展示当前审批状态，未通过时在面板给出提示
-- **安全打开工作台** — 通过一次性 exchange-token 兑换浏览器 session，并下发设备证明引导数据
-- **客户端心跳** — 自动续期、撤销检测、三次失败回登录页（同时维持工作台的设备在场状态）
-- **凭据加密** — 密码与会话 token 随整份 `config.json` 一起 AES-256-GCM 加密落盘，不依赖系统凭据库
-- **应用自动更新** — 启动时检查并在界面提示，下载与安装由用户在设置页确认
-- **国际化** — 中/英双语，根据系统 locale 自动检测
-- **系统托盘** — 关闭窗口后常驻后台，托盘菜单可快速打开/退出
-- **跨平台** — macOS（ARM64 / x64）、Windows（x64）、Linux（x64）
+- **设备绑定** — Ed25519 设备身份与 SHA-256 设备指纹
+- **设备审批** — 新设备首次登录展示审批状态
+- **安全打开工作台** — 通过一次性访问票据在系统默认浏览器打开工作台
+- **客户端心跳** — 自动续期、撤销检测、异常自动回退登录页
+- **凭据加密** — 本地敏感配置加密保存，不落明文
+- **应用更新** — 启动时检查版本并提示；设置页确认后下载、校验 SHA-256 并打开下载包
+- **国际化** — 中/英双语，自动检测系统语言
+- **系统托盘** — 关闭窗口隐藏到后台，托盘菜单可打开面板/退出
+- **跨平台** — macOS（Apple Silicon）、Windows（x64）、Linux（x64）
 
 ---
 
@@ -50,39 +43,37 @@
 
 | 平台 | 依赖 |
 |------|------|
-| macOS | Xcode Command Line Tools |
-| Linux | `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev` |
-| Windows | Microsoft Visual Studio C++ Build Tools |
-| 全部 | Rust 1.82+，Node.js 20+，pnpm，just |
+| 全部 | Flutter 3.44+（Dart 3.12+）、just |
+| macOS | Xcode、CocoaPods（部署目标 macOS 12.0） |
+| Windows | Visual Studio 2022（Desktop development with C++） |
+| Linux | `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libayatana-appindicator3-dev`（运行时需安装 `libayatana-appindicator3`） |
+
+> macOS 工程为 CocoaPods-only。`justfile` 与 CI 已导出 `FLUTTER_SWIFT_PACKAGE_MANAGER=false`；若绕过 `just` 直接运行 `flutter build macos`，请同样带上该环境变量，否则 Flutter 会尝试解析 Swift Package 依赖。
 
 ---
 
 ## 快速开始
 
 ```bash
-# 1. 安装依赖
-just install
-
-# 2. 开发模式（热重载）
-just dev
-
-# 3. 仅类型检查
-just check
-
-# 4. 代码格式化与 lint
-just fmt
-just lint
-
-# 5. 本地构建 macOS ARM64 DMG
-just build
+just install    # flutter pub get
+just dev        # flutter run -d macos（热重载）
+just check      # flutter analyze
+just fmt        # dart format 检查（不修改文件）
+just test       # flutter test
+just ci         # check + fmt + test，与 CI 一致
+just debug      # 构建 macOS Debug 包，快速测试
+just build      # 构建 macOS Release 包
+just run        # 打开构建好的 Release app
+just verify     # check + fmt + test + build
+just clean      # 清理构建产物
 ```
 
-构建产物：
+本地构建产物：
 
 ```
-src-tauri/target/aarch64-apple-darwin/release/bundle/
-├── macos/DevOps Client.app
-└── dmg/DevOps Client_<version>_aarch64.dmg
+macOS:   build/macos/Build/Products/Release/DevOps Client.app
+Windows: build/windows/x64/runner/Release/
+Linux:   build/linux/x64/release/bundle/
 ```
 
 ---
@@ -90,162 +81,99 @@ src-tauri/target/aarch64-apple-darwin/release/bundle/
 ## 项目结构
 
 ```
-src/                            # 前端（WebView UI）
-├── index.html                  # Shell 页面（data-i18n 属性）
-├── css/styles.css              # 深色主题
-├── fonts/                      # Inter / JetBrains Mono 本地字体
-├── js/
-│   ├── app.js                  # 入口、视图切换、启动/退出、更新检查与安装
-│   ├── api.js                  # Tauri IPC 封装
-│   ├── i18n.js                 # 前端 i18n 引擎
-│   ├── avatar.js               # 默认头像 SVG 生成
-│   └── views/
-│       ├── login.js            # 登录表单逻辑
-│       ├── panel.js            # 已连接面板（用户信息、日志、工作台入口）
-│       ├── background.js       # 动态背景
-│       ├── wave.js             # 监视器圆球水波纹动画
-│       └── settings.js         # 设置页
-└── locales/
-    ├── en.json                 # 英文翻译
-    └── zh.json                 # 中文翻译
+lib/
+├── main.dart                   # 入口：窗口、托盘、退出拦截、页面切换
+├── core/                       # 数据模型、配置、设备身份、网络、心跳、更新、i18n、状态机
+└── ui/                         # 主题、通用组件、外壳、启动 / 登录 / 面板 / 浮层
 
-src-tauri/                      # Tauri Rust 后端
-├── Cargo.toml
-├── tauri.conf.json             # 窗口、托盘、CSP、打包目标
-└── src/
-    ├── main.rs                 # 入口：panic hook、窗口、托盘、生命周期
-    ├── lib.rs                  # 模块声明
-    ├── commands.rs             # 全部 Tauri IPC 命令
-    ├── state.rs                # HeartbeatState
-    ├── config.rs               # Config 加载/保存 + 错误日志与 panic 落盘
-    ├── fingerprint.rs          # ED25519 + SHA-256 设备指纹
-    ├── crypto.rs               # AES-256-GCM 本地加密
-    ├── auth.rs                 # Reqwest HTTP 客户端（登录/心跳/换 token/用户信息）
-    ├── platform.rs             # 平台相关工具
-    └── i18n.rs                 # 语言检测 + 翻译表
+macos/  windows/  linux/        # 各平台宿主工程
+assets/                         # 应用图标、托盘图标与内置字体
+test/                           # 单元测试与界面布局回归测试
 ```
 
 ---
 
-## 配置与数据
+## 数据与配置
 
-所有数据存储在 `~/.devops-client/`：
+本地数据统一保存在用户目录下的 `.devops-client/` 中（与旧版位置一致，可原地升级）；可通过环境变量 `DEVOPS_CLIENT_DIR` 指定其他目录，便于测试或便携使用。
 
-```
-.devops-client/
-├── device.key          # ED25519 密钥对（JSON: seed + pub）
-├── config.json         # 加密缓存：serverUrl、fingerprint、loginAt 等
-└── error.log           # 错误与 panic 记录（超过 1 MiB 滚动为 error.log.1）
-```
-
-`config.json` 使用 AES-256-GCM 加密存储，不是明文 JSON，请勿手动编辑。首次写入时由 `crypto.rs` 根据机器 UUID 与用户名派生密钥。
-
-### 密码与会话 token 的存放位置
-
-**账号密码与会话 token 都在这份文件里**，随整份文件一起 AES-256-GCM 加密，密钥由机器 UUID 与登录用户名派生。
-
-早前的版本把它们外移到系统凭据库（macOS 钥匙串 / Windows 凭据管理器），代价是几乎每次重新构建客户端都要弹一次钥匙串授权框 —— 开发构建的二进制一变签名，macOS 就把它当成陌生程序重新要权限，把场景验证与自动化都挡在门外。这条链路已整体移除：`secret.rs` 删除、`keyring` 依赖删除、文件里也不再有需要回填的空字段。
-
-需要自行承担的残余风险：同机同用户的其它进程可以推导出同一个密钥，从而读出 `config.json` 里的密码。这是拿本机隔离性换可用性的取舍；若某天要把这道门槛修回来，正确做法是把秘密重新交给系统凭据库，而不是在文件里做「混淆」。
-
-- 退出登录只清 `token`，`password` 保留，回到登录页时自动回填，不必重新输入。
-- 在面板里改过密码后自动退回登录页时 `password` 也会被清掉 —— 那时留着的是已经失效的旧密码，回填它只会让人登录失败。
-- 从凭据库版本升级上来的安装，文件里的 `token` / `password` 是空的，需要重新登录一次；登录后写入的就是完整配置。
-
-### 日志
-
-`error.log` 记录配置读写失败，以及**所有 panic（含文件与行号）**。Windows 上没有控制台，主线程之外的 panic 不会显示在任何地方，这份日志是唯一线索。单个文件上限 1 MiB，超过后滚动为 `error.log.1`（只保留一代），避免心跳持续失败把用户目录写满。
-
-面板的「导出」按钮会把界面上看到的事件日志与 `error.log` 的尾部一起写入文件，排查时直接附上即可。
+- 本机敏感信息加密保存，不以明文写入磁盘
+- 退出登录会清除会话凭据，保留已保存的账号信息以便回填
+- 修改密码后会退回登录页并清除旧凭据
+- 面板「导出」会打包界面事件日志与本地错误日志
+- 文档、日志与提交中不应出现真实账号、密码、密钥或服务器地址
 
 ---
 
-## IPC 命令
+## 平台说明
 
-| 命令 | 说明 |
-|------|------|
-| `get_lang` | 检测系统语言 |
-| `get_fingerprint` | 获取设备指纹 |
-| `load_config_cmd` | 加载本地缓存配置 |
-| `save_config_cmd` | 保存配置到本地 |
-| `get_hostname` | 获取 OS 主机名 |
-| `get_os_info` | 获取 OS、OS 版本、客户端版本 |
-| `get_device_info` | 汇总设备信息供面板展示 |
-| `do_login` | 账号密码登录并保存会话 |
-| `auto_login` | 用设备指纹免密自动登录 |
-| `get_user_info` | 获取当前登录用户信息 |
-| `change_password` | 修改账号密码 |
-| `server_logout` | 退出登录并让本地会话失效 |
-| `test_connection` | 探测所配置地址的可达性与延迟 |
-| `open_browser` | 使用系统默认浏览器打开 URL |
-| `open_dashboard` | 换取一次性凭证并打开工作台 |
-| `get_dashboard_url` | 只构造工作台地址，不打开浏览器 |
-| `start_heartbeat` | 启动 30 秒心跳循环 |
-| `stop_heartbeat` | 停止心跳循环 |
-| `resize_window` | 调整窗口大小 |
-| `minimize_window` | 最小化窗口 |
-| `hide_window` | 隐藏窗口到托盘 |
-| `quit_app` | 退出应用 |
-| `start_drag` | 开始窗口拖拽 |
-| `export_log_file` | 把日志内容写入用户选择的路径 |
-| `read_error_log` | 读取 `error.log` 尾部（供导出日志附带） |
-| `export_device_key` | 导出 `device.key`（Base64） |
-| `import_device_key` | 导入备份的 `device.key`，校验后再落盘 |
+- **macOS**：隐藏系统标题栏，保留关闭/最小化按钮并隐藏缩放按钮；窗口固定 360px 宽，高度随页面切换（启动 320 / 登录 408 / 面板 600）；关闭窗口隐藏到托盘，Dock 图标点击重新显示窗口；托盘为模板图标，跟随系统明暗着色。
+- **Windows / Linux**：共用同一套 Flutter UI 与托盘逻辑；Windows 圆角 8px、Linux 圆角 12px。由 CI 构建对应产物，目前尚未做本机实机验证。
 
 ---
 
 ## 自动更新
 
-更新元数据来自 GitHub Releases 的 `latest.json`，安装包签名用 `tauri.conf.json` 中 `plugins.updater.pubkey` 校验。
+更新元数据来自 GitHub Releases 的 `latest.json`：
 
-流程刻意拆成“检查”与“安装”两步：
+```json
+{
+  "version": "0.2.0",
+  "notes": "",
+  "platforms": {
+    "darwin-aarch64": { "url": "...", "sha256": "..." },
+    "windows-x86_64": { "url": "...", "sha256": "..." },
+    "linux-x86_64": { "url": "...", "sha256": "..." }
+  }
+}
+```
 
-1. **启动时检查（自动）** — 只提示新版本，不下载、不安装。静默替换二进制并重启会打断正在进行的工作。
-2. **设置页 → 应用更新** — 显示当前版本；「检查更新」明确回答“已是最新 / 发现新版本 / 检查失败”；确认后「立即更新」才下载安装，过程中在按钮旁显示进度（`Started` / `Progress` / `Finished` 三段回调），完成后自动重启。
+1. 启动时检查新版本并提示，不自动下载
+2. 设置页「应用更新」→ 确认后下载并校验 SHA-256，随后交给系统打开下载包：
+   - macOS：`open` 挂载 `.dmg`，由用户将 `DevOps Client.app` 拖入 `/Applications`
+   - Linux：`xdg-open` 打开 `.tar.gz`，解压后覆盖原目录
+   - Windows：当前产物为 `.zip`，尚未接入安装器，自动覆盖安装暂不支持，需手动解压替换
+
+> CI 的 macOS 产物为 Apple Silicon（`darwin-aarch64`），Intel Mac 暂不提供构建与自动更新。
 
 ---
 
 ## 国际化
-
-系统语言从环境变量（`LANG`、`AppleLocale`）自动检测，默认回退中文。
 
 | 语言 | 代码 |
 |------|------|
 | English | `en` |
 | 中文 | `zh` |
 
-新增语言：
-1. 创建 `src/locales/{code}.json`
-2. 在 `src-tauri/src/i18n.rs` 中添加 key
-3. 更新 `detect_lang()` 中的检测逻辑
+文案集中在 `lib/core/i18n.dart` 的 `_en` / `_zh` 两张表，新增 key 时两边保持一致。语言默认从系统 locale 检测，回退中文；可在设置页切换并保存。
 
 ---
 
-## 平台支持
-
-| 平台 | 本地开发 | CI |
-|------|----------|----|
-| macOS ARM64 | `just build` | ✓ |
-| macOS x86_64 | `just build-mac-x64` | ✓ |
-| Windows x86_64 | — | ✓ |
-| Linux x86_64 | — | ✓ |
-
-`tauri.conf.json` 中 `bundle.targets` 已配置为 `"all"`，各平台 CI 会自动构建当前平台支持的所有安装包格式。
-
----
-
-## 测试
+## 测试与 CI
 
 ```bash
-just test   # cargo test
-just ci     # check + fmt + test + lint，与 CI 完全一致
+just ci   # flutter analyze + dart format 检查 + flutter test
 ```
 
-CI（`.github/workflows/build.yml`）在 macOS / Ubuntu / Windows 三平台上执行 `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`，以及前端 `node --check`。
+CI（`.github/workflows/build.yml`）在 PR、`v*` 标签和手动触发时运行：
 
-提交前请至少跑一次 `just ci`。`just lint` 与 CI 的 clippy 范围保持一致（都带 `--all-targets`）—— 少了它就不会检查测试代码，会变成“本地全绿、CI 报错”。
+- `check`（ubuntu-latest）：格式检查、`flutter analyze`、`flutter test`；tag 构建时校验 tag 与 `pubspec.yaml` 的版本一致
+- `build`：三平台矩阵构建并上传产物
+  - macOS（`macos-latest`，arm64）：`devops-client-darwin-aarch64.dmg`
+  - Linux（`ubuntu-latest`，x64）：`devops-client-linux-x86_64.tar.gz`
+  - Windows（`windows-latest`，x64）：`devops-client-windows-x86_64.zip`
+- `release`（仅 `v*` 标签）：下载三平台产物，生成含 SHA-256 与下载地址的 `latest.json`，创建 GitHub Release 并上传全部文件
 
-Rust 侧的 HTTP 契约测试用 axum 起真实桩服务（随机端口）并通过真实请求打过去，覆盖 URL 拼接、请求头名、JSON 字段名（camelCase）与错误码映射 —— 这些恰恰最容易写错，而坏了在界面上只表现为一句“登录失败”。
+### 发布新版本
+
+1. 同步更新版本号：`pubspec.yaml` 的 `version`，以及 `lib/core/machine.dart` 的 `_clientVersion`、`lib/core/identity_service.dart` 的 `buildVersion`
+2. 本地验证：`just ci`（macOS 可再执行 `just build`）
+3. 提交并推送，然后打标签触发打包与 Release：
+
+```bash
+git tag v0.2.0
+git push origin main v0.2.0
+```
 
 ---
 
@@ -253,38 +181,30 @@ Rust 侧的 HTTP 契约测试用 axum 起真实桩服务（随机端口）并通
 
 ### macOS 更新图标后仍显示旧图标
 
-macOS 会缓存应用图标。替换 `src-tauri/icons/` 并重新构建后，若 Dock/启动台仍显示旧图标，可执行：
-
 ```bash
-# 1. 移除图标缓存
 rm -rf /private/var/folders/*/*/*/com.apple.dock.iconcache
 rm -rf /private/var/folders/*/*/*/com.apple.iconservices.store
-
-# 2. 重置 Dock 与 Finder
 killall Dock
 killall Finder
 ```
 
-### 升级后需要重新登录一次
+### macOS 提示应用“已损坏”
 
-从使用系统凭据库的版本升上来时，`config.json` 里的 `token` 与 `password` 是空的（秘密当时存在钥匙串里，现在已经不再读取），因此第一次启动会回到登录页、密码框也是空的。登录一次即恢复正常，此后凭证与其它字段一起写在加密的 `config.json` 里。
+```bash
+xattr -cr "/Applications/DevOps Client.app"
+```
 
-另外：`config.json` 现在含密码，备份设备身份请使用面板的「导出设备密钥」，不要备份这个文件。
+### macOS 默认 `flutter build macos` 报 Swift Package 解析错误
 
-### 应用启动后行为异常（Windows）
+使用 `just build` / `just debug`（已导出 `FLUTTER_SWIFT_PACKAGE_MANAGER=false`），或手动设置该环境变量。
 
-Windows 上没有控制台，主线程之外的 panic 不会显示。请查看或导出 `~/.devops-client/error.log`（面板「导出」按钮会一并带上），其中记录了 panic 的消息与发生位置。
+### macOS Release 报 `does not contain architectures "arm64 x86_64"`
 
----
+Flutter 3.44 的 `release_unpack_macos` 用多个架构参数调用 `lipo -verify_arch`，新版 Xcode 的 lipo 不接受多参数。`macos/Runner/Configs/Release.xcconfig` 已设 `ARCHS = $(NATIVE_ARCH_ACTUAL)`，Release/Profile 只构建当前机器架构（Apple Silicon 机器产出 arm64，Intel 机器产出 x86_64）。
 
-## 开发规范
+### 应用启动后行为异常
 
-- Rust 代码遵循 `cargo fmt` 与 `cargo clippy --all-targets -- -D warnings`（与 CI 一致）
-- `Cargo.toml` 的 `rust-version` 是 `clippy::incompatible_msrv` 的输入，调低它会让 CI 立刻报出代码里更高版本 API 的用法
-- 前端无打包工具，所有 JS 模块通过全局变量暴露
-- 新增 IPC 命令需在 `commands.rs` 实现、在 `main.rs` 的 `generate_handler!` 中注册，并在前端 `api.js` 封装
-- 新增界面文案需同时补充 `src/locales/en.json` 与 `zh.json`，两边 key 必须对齐
-- 不要在前端或 Rust 中硬编码服务器地址、密钥等敏感信息
+查看本地数据目录中的错误日志；面板的「导出」按钮会一并附带。
 
 ---
 
