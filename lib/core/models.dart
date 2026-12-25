@@ -114,3 +114,97 @@ class PingResult {
     required this.latencyMs,
   });
 }
+
+class OpenScope {
+  final String code;
+  final String label;
+  const OpenScope({this.code = '', this.label = ''});
+
+  factory OpenScope.fromJson(Map<String, dynamic> json) => OpenScope(
+    code: (json['code'] ?? '').toString(),
+    label: (json['label'] ?? '').toString(),
+  );
+}
+
+class OpenAccessToken {
+  final int id;
+  final String name;
+  final String tokenPrefix;
+  final List<String> scopes;
+  final String? expiresAt;
+  final String? revokedAt;
+  final String? lastUsedAt;
+  final String? lastUsedIp;
+  final String? createdAt;
+  final bool expired;
+  const OpenAccessToken({
+    this.id = 0,
+    this.name = '',
+    this.tokenPrefix = '',
+    this.scopes = const [],
+    this.expiresAt,
+    this.revokedAt,
+    this.lastUsedAt,
+    this.lastUsedIp,
+    this.createdAt,
+    this.expired = false,
+  });
+
+  static String? _opt(Object? v) {
+    if (v == null) return null;
+    final s = v.toString();
+    return s.isEmpty ? null : s;
+  }
+
+  factory OpenAccessToken.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    return OpenAccessToken(
+      id: (json['id'] is num) ? (json['id'] as num).toInt() : 0,
+      name: (json['name'] ?? '').toString(),
+      tokenPrefix: (json['tokenPrefix'] ?? '').toString(),
+      scopes:
+          rawScopes is List
+              ? rawScopes.map((e) => e.toString()).toList()
+              : const [],
+      expiresAt: _opt(json['expiresAt']),
+      revokedAt: _opt(json['revokedAt']),
+      lastUsedAt: _opt(json['lastUsedAt']),
+      lastUsedIp: _opt(json['lastUsedIp']),
+      createdAt: _opt(json['createdAt']),
+      expired: json['expired'] == true,
+    );
+  }
+}
+
+class OpenAccessTokenCreated {
+  final int id;
+  final String name;
+  final String tokenPrefix;
+  final String token;
+  final List<String> scopes;
+  final String? expiresAt;
+  const OpenAccessTokenCreated({
+    this.id = 0,
+    this.name = '',
+    this.tokenPrefix = '',
+    this.token = '',
+    this.scopes = const [],
+    this.expiresAt,
+  });
+
+  factory OpenAccessTokenCreated.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    final exp = json['expiresAt'];
+    return OpenAccessTokenCreated(
+      id: (json['id'] is num) ? (json['id'] as num).toInt() : 0,
+      name: (json['name'] ?? '').toString(),
+      tokenPrefix: (json['tokenPrefix'] ?? '').toString(),
+      token: (json['token'] ?? '').toString(),
+      scopes:
+          rawScopes is List
+              ? rawScopes.map((e) => e.toString()).toList()
+              : const [],
+      expiresAt: exp?.toString(),
+    );
+  }
+}

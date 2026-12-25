@@ -242,6 +242,97 @@ class ApiClient {
     }
   }
 
+  /// Unwrap a standard Result payload (code/msg/data) and return its data.
+  dynamic _unwrapResult(Map<String, dynamic> json, String tag) {
+    final code = (json['code'] is num) ? (json['code'] as num).toInt() : 0;
+    if (code != 200) {
+      final msg = (json['msg'] ?? '').toString();
+      throw ApiException(msg.isEmpty ? '$tag: server returned an error' : msg);
+    }
+    return json['data'];
+  }
+
+  /// List developer read-only access tokens owned by the current user.
+  Future<List<OpenAccessToken>> listOpenTokens(
+    String serverUrl,
+    String token,
+  ) async {
+    final url = '${_base(serverUrl)}/api/open-tokens';
+    final resp = await _send(
+      (c) => c.get(Uri.parse(url), headers: {'X-Session-Id': token}),
+      'list_open_tokens',
+    );
+    final json = _parseObject(resp, 'list_open_tokens');
+    final data = _unwrapResult(json, 'list_open_tokens');
+    if (data is! List) return const [];
+    return data
+        .whereType<Map>()
+        .map((e) => OpenAccessToken.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// List available read-only scopes for token creation.
+  Future<List<OpenScope>> getOpenTokenScopes(
+    String serverUrl,
+    String token,
+  ) async {
+    final url = '${_base(serverUrl)}/api/open-tokens/scopes';
+    final resp = await _send(
+      (c) => c.get(Uri.parse(url), headers: {'X-Session-Id': token}),
+      'open_token_scopes',
+    );
+    final json = _parseObject(resp, 'open_token_scopes');
+    final data = _unwrapResult(json, 'open_token_scopes');
+    if (data is! List) return const [];
+    return data
+        .whereType<Map>()
+        .map((e) => OpenScope.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Create a new read-only access token. The plaintext token is returned once.
+  Future<OpenAccessTokenCreated> createOpenToken({
+    required String serverUrl,
+    required String token,
+    required String name,
+    required List<String> scopes,
+    int? expiresInDays,
+  }) async {
+    final url = '${_base(serverUrl)}/api/open-tokens';
+    final body = <String, dynamic>{'name': name, 'scopes': scopes};
+    if (expiresInDays != null) body['expiresInDays'] = expiresInDays;
+    final resp = await _send(
+      (c) => c.post(
+        Uri.parse(url),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': token,
+        },
+        body: jsonEncode(body),
+      ),
+      'create_open_token',
+    );
+    final json = _parseObject(resp, 'create_open_token');
+    final data = _unwrapResult(json, 'create_open_token');
+    if (data is! Map) throw const ApiException('Server returned an error');
+    return OpenAccessTokenCreated.fromJson(data.cast<String, dynamic>());
+  }
+
+  /// Revoke an access token owned by the current user.
+  Future<void> revokeOpenToken({
+    required String serverUrl,
+    required String token,
+    required int id,
+  }) async {
+    final url = '${_base(serverUrl)}/api/open-tokens/$id';
+    final resp = await _send(
+      (c) => c.delete(Uri.parse(url), headers: {'X-Session-Id': token}),
+      'revoke_open_token',
+    );
+    final json = _parseObject(resp, 'revoke_open_token');
+    _unwrapResult(json, 'revoke_open_token');
+  }
+
   /// Best-effort offline notification, never throws.
   Future<void> deviceOffline(
     String serverUrl,

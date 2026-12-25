@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_controller.dart';
 import '../core/i18n.dart';
+import 'dev_tokens_view.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -241,6 +242,12 @@ class _SettingsSheetState extends State<SettingsSheet> {
     ).show((ctx, close) => ChangePasswordSheet(controller: c, onClose: close));
   }
 
+  void _openDevTokens() {
+    AppOverlayHost.of(
+      context,
+    ).show((ctx, close) => DevTokensSheet(controller: c, onClose: close));
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -382,6 +389,16 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     label: I18n.t('panel.changePw'),
                     onPressed: c.screen == Screen.panel && !_saving
                         ? _openChangePassword
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: GhostButton(
+                    label: I18n.t('tokens.open'),
+                    onPressed: c.screen == Screen.panel && !_saving
+                        ? _openDevTokens
                         : null,
                   ),
                 ),
