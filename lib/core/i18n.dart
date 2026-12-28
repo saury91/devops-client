@@ -123,6 +123,7 @@ class I18n {
     'tokens.hint': '只读访问令牌用于 CLI（fw-devops）与 MCP，明文仅创建时展示一次',
     'tokens.name': '令牌名称',
     'tokens.nameHint': '例如：本机开发终端',
+    'tokens.defaultName': '{platform} 终端 {time}',
     'tokens.scopes': '授权作用域',
     'tokens.expires': '有效期',
     'tokens.never': '永久',
@@ -146,6 +147,9 @@ class I18n {
     'tokens.open': '开发者令牌',
     'tokens.dismiss': '关闭',
     'tokens.scopeRequired': '请至少选择一个作用域',
+    'tokens.adminIssued': '管理员代签发',
+    'tokens.replaceWarning': '重新生成后将吊销当前生效的自助令牌（管理员代签发的令牌不受影响）',
+    'tokens.replaceConfirm': '确认替换当前令牌',
 
     'error.serverError': '服务器返回异常',
     'error.revoked': '设备已被管理员撤销。',
@@ -284,6 +288,7 @@ class I18n {
         'Read-only tokens for the fw-devops CLI and MCP; plaintext is shown once',
     'tokens.name': 'Token Name',
     'tokens.nameHint': 'e.g. local dev terminal',
+    'tokens.defaultName': '{platform} terminal {time}',
     'tokens.scopes': 'Scopes',
     'tokens.expires': 'Expires In',
     'tokens.never': 'Never',
@@ -308,6 +313,10 @@ class I18n {
     'tokens.open': 'Developer Tokens',
     'tokens.dismiss': 'Dismiss',
     'tokens.scopeRequired': 'Select at least one scope',
+    'tokens.adminIssued': 'Admin Issued',
+    'tokens.replaceWarning':
+        'Generating a new token will revoke your current active self-service token (admin-issued tokens are not affected)',
+    'tokens.replaceConfirm': 'Confirm replace token',
 
     'error.serverError': 'Server returned an error',
     'error.revoked': 'Device has been revoked by admin.',

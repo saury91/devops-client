@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,7 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
   bool _scopesInitialized = false;
   int? _revokingId;
   int? _confirmRevokeId;
+  bool _confirmReplace = false;
   List<OpenScope> _scopes = const [];
   List<OpenAccessToken> _tokens = const [];
   OpenAccessTokenCreated? _created;
@@ -44,7 +46,23 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
   @override
   void initState() {
     super.initState();
+    _nameController.text = _defaultName();
     unawaited(_load());
+  }
+
+  String _defaultName() {
+    final platform = Platform.isMacOS
+        ? 'macOS'
+        : Platform.isWindows
+        ? 'Windows'
+        : Platform.isLinux
+        ? 'Linux'
+        : Platform.operatingSystem;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final time =
+        '${two(now.month)}-${two(now.day)} ${two(now.hour)}:${two(now.minute)}';
+    return I18n.t('tokens.defaultName', {'platform': platform, 'time': time});
   }
 
   @override
@@ -83,15 +101,20 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
     }
   }
 
+  bool get _hasActiveSelfToken => _tokens.any(
+    (t) => t.source != 'admin' && t.revokedAt == null && !t.expired,
+  );
+
   Future<void> _create() async {
     if (_creating) return;
-    final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      c.toast(I18n.t('tokens.nameRequired'), error: true);
-      return;
-    }
+    final input = _nameController.text.trim();
+    final name = input.isEmpty ? _defaultName() : input;
     if (_selectedScopes.isEmpty) {
       c.toast(I18n.t('tokens.scopeRequired'), error: true);
+      return;
+    }
+    if (_hasActiveSelfToken && !_confirmReplace) {
+      setState(() => _confirmReplace = true);
       return;
     }
     setState(() => _creating = true);
@@ -110,12 +133,16 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
         _created = created;
         _tokens = tokens;
         _creating = false;
-        _nameController.clear();
+        _confirmReplace = false;
+        _nameController.text = _defaultName();
       });
     } catch (e) {
       if (!mounted) return;
       setState(() => _creating = false);
-      c.toast(e is ApiException ? e.message : I18n.t('tokens.loadFailed'), error: true);
+      c.toast(
+        e is ApiException ? e.message : I18n.t('tokens.loadFailed'),
+        error: true,
+      );
     }
   }
 
@@ -150,7 +177,10 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
         _revokingId = null;
         _confirmRevokeId = null;
       });
-      c.toast(e is ApiException ? e.message : I18n.t('tokens.loadFailed'), error: true);
+      c.toast(
+        e is ApiException ? e.message : I18n.t('tokens.loadFailed'),
+        error: true,
+      );
     }
   }
 
@@ -272,13 +302,13 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
     final statusText = revoked
         ? I18n.t('tokens.revoked')
         : expired
-            ? I18n.t('tokens.expired')
-            : I18n.t('tokens.valid');
+        ? I18n.t('tokens.expired')
+        : I18n.t('tokens.valid');
     final statusColor = revoked
         ? AppColors.text3
         : expired
-            ? AppColors.warn
-            : AppColors.success;
+        ? AppColors.warn
+        : AppColors.success;
     final scopesText = token.scopes.isEmpty
         ? I18n.t('tokens.scopes')
         : token.scopes.join(', ');
@@ -323,6 +353,16 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
             overflow: TextOverflow.ellipsis,
             style: hudMono(size: 10, color: AppColors.text2, height: 1.3),
           ),
+          if (token.source == 'admin')
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                I18n.t('tokens.adminIssued'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: hudMono(size: 10, color: AppColors.accent, height: 1.3),
+              ),
+            ),
           const SizedBox(height: 2),
           Text(
             scopesText,
@@ -432,18 +472,29 @@ class _DevTokensSheetState extends State<DevTokensSheet> {
               children: [
                 HudLabel(I18n.t('tokens.scopes'), marginBottom: 4),
                 if (_loading && _scopes.isEmpty)
-                  Text(
-                    '...',
-                    style: hudMono(size: 11, color: AppColors.text3),
-                  )
+                  Text('...', style: hudMono(size: 11, color: AppColors.text3))
                 else
                   _scopeChips(),
               ],
             ),
+            if (_confirmReplace && _hasActiveSelfToken)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  I18n.t('tokens.replaceWarning'),
+                  style: hudDisplay(
+                    size: 10,
+                    color: AppColors.warn,
+                    height: 1.4,
+                  ),
+                ),
+              ),
             ScanButton(
               label: _creating
                   ? I18n.t('tokens.creating')
-                  : I18n.t('tokens.create'),
+                  : (_confirmReplace && _hasActiveSelfToken
+                        ? I18n.t('tokens.replaceConfirm')
+                        : I18n.t('tokens.create')),
               loading: _creating,
               onPressed: _creating ? null : _create,
               height: 36,

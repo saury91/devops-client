@@ -304,10 +304,7 @@ class ApiClient {
     final resp = await _send(
       (c) => c.post(
         Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': token,
-        },
+        headers: {'Content-Type': 'application/json', 'X-Session-Id': token},
         body: jsonEncode(body),
       ),
       'create_open_token',

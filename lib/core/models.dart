@@ -131,6 +131,7 @@ class OpenAccessToken {
   final String name;
   final String tokenPrefix;
   final List<String> scopes;
+  final String source;
   final String? expiresAt;
   final String? revokedAt;
   final String? lastUsedAt;
@@ -142,6 +143,7 @@ class OpenAccessToken {
     this.name = '',
     this.tokenPrefix = '',
     this.scopes = const [],
+    this.source = 'self',
     this.expiresAt,
     this.revokedAt,
     this.lastUsedAt,
@@ -162,10 +164,10 @@ class OpenAccessToken {
       id: (json['id'] is num) ? (json['id'] as num).toInt() : 0,
       name: (json['name'] ?? '').toString(),
       tokenPrefix: (json['tokenPrefix'] ?? '').toString(),
-      scopes:
-          rawScopes is List
-              ? rawScopes.map((e) => e.toString()).toList()
-              : const [],
+      scopes: rawScopes is List
+          ? rawScopes.map((e) => e.toString()).toList()
+          : const [],
+      source: (json['source'] ?? 'self').toString(),
       expiresAt: _opt(json['expiresAt']),
       revokedAt: _opt(json['revokedAt']),
       lastUsedAt: _opt(json['lastUsedAt']),
@@ -200,10 +202,9 @@ class OpenAccessTokenCreated {
       name: (json['name'] ?? '').toString(),
       tokenPrefix: (json['tokenPrefix'] ?? '').toString(),
       token: (json['token'] ?? '').toString(),
-      scopes:
-          rawScopes is List
-              ? rawScopes.map((e) => e.toString()).toList()
-              : const [],
+      scopes: rawScopes is List
+          ? rawScopes.map((e) => e.toString()).toList()
+          : const [],
       expiresAt: exp?.toString(),
     );
   }

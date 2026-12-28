@@ -1105,6 +1105,12 @@ class _PanelViewState extends State<PanelView> with TickerProviderStateMixin {
   // Actions
   // -------------------------------------------------------------------------
 
+  void _showSettings() {
+    AppOverlayHost.of(
+      context,
+    ).show((ctx, close) => SettingsSheet(controller: c, onClose: close));
+  }
+
   void _showDeviceInfo() {
     AppOverlayHost.of(
       context,
@@ -1127,7 +1133,10 @@ class _PanelViewState extends State<PanelView> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const TermTitlebar(title: 'agent_terminal'),
+        TermTitlebar(
+          title: 'agent_terminal',
+          trailing: GearButton(onPressed: _showSettings),
+        ),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
