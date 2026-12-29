@@ -9,7 +9,7 @@ import 'dart:io';
 class Machine {
   static String? _uuid;
   static Map<String, dynamic>? _hardware;
-  static const _clientVersion = '0.2.0';
+  static const _clientVersion = '0.2.2';
 
   static Future<String> _sh(
     String command, {

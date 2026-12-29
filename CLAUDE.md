@@ -59,6 +59,7 @@ just install    # flutter pub get
 just dev        # flutter run -d macos（热重载）
 just debug      # flutter build macos --debug
 just build      # flutter build macos --release
+just package    # 构建并打包当前架构 dmg 到 dist/（仅本机架构，不能交叉编译）
 just check      # flutter analyze
 just fmt        # dart format --output=none --set-exit-if-changed lib test
 just test       # flutter test
@@ -157,6 +158,6 @@ macOS 工程为 CocoaPods-only（已移除 swiftpm 集成产物，`Podfile` 固�
 - 退出前通知服务端下线
 - 修改 `AppConfig`、`crypto_service.dart` 或 `identity_service.dart` 后必须跑 `just test`，并确认旧本地数据仍可读取
 - 发版时版本号需同步三处：`pubspec.yaml` 的 `version`、`lib/core/machine.dart` 的 `_clientVersion`、`lib/core/identity_service.dart` 的 `buildVersion`；CI 会校验 `v*` tag 与 `pubspec.yaml` 一致
-- `.github/workflows/build.yml`：tag 触发三平台构建并生成 `latest.json` 创建 Release；产物为 dmg（darwin-aarch64）/ tar.gz（linux-x86_64）/ zip（windows-x86_64）
+- `.github/workflows/build.yml`：tag 触发三平台构建并生成 `latest.json` 创建 Release；产物为 dmg（darwin-aarch64 / darwin-x86_64）/ tar.gz（linux-x86_64）/ zip（windows-x86_64）
 - 本机 `.claude/`、`.workbuddy/`、`logs/` 等包含个人环境信息的目录已被 `.gitignore` 忽略，禁止强制加入版本库
 - 单实例锁尚未实现；Windows/Linux 尚未做本机实机验证

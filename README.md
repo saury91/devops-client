@@ -35,7 +35,7 @@
 - **应用更新** — 启动时检查版本并提示；设置页确认后下载、校验 SHA-256 并打开下载包
 - **国际化** — 中/英双语，自动检测系统语言
 - **系统托盘** — 关闭窗口隐藏到后台，托盘菜单可打开面板/退出
-- **跨平台** — macOS（Apple Silicon）、Windows（x64）、Linux（x64）
+- **跨平台** — macOS（Apple Silicon / Intel）、Windows（x64）、Linux（x64）
 
 ---
 
@@ -63,6 +63,7 @@ just test       # flutter test
 just ci         # check + fmt + test，与 CI 一致
 just debug      # 构建 macOS Debug 包，快速测试
 just build      # 构建 macOS Release 包
+just package    # 构建 macOS Release 并打包 dmg 到 dist/（当前机器架构）
 just run        # 打开构建好的 Release app
 just verify     # check + fmt + test + build
 just clean      # 清理构建产物
@@ -74,7 +75,10 @@ just clean      # 清理构建产物
 macOS:   build/macos/Build/Products/Release/DevOps Client.app
 Windows: build/windows/x64/runner/Release/
 Linux:   build/linux/x64/release/bundle/
+dist/:   just package 产出的 devops-client-darwin-<arch>.dmg（Apple Silicon 为 darwin-aarch64，Intel 为 darwin-x86_64）
 ```
+
+> 本地打包只能产出当前机器的架构：Apple Silicon 机器出 `darwin-aarch64`，Intel Mac 出 `darwin-x86_64`，Flutter macOS Release 不支持交叉编译。
 
 ---
 
@@ -134,7 +138,7 @@ test/                           # 单元测试与界面布局回归测试
    - Linux：`xdg-open` 打开 `.tar.gz`，解压后覆盖原目录
    - Windows：当前产物为 `.zip`，尚未接入安装器，自动覆盖安装暂不支持，需手动解压替换
 
-> CI 的 macOS 产物为 Apple Silicon（`darwin-aarch64`），Intel Mac 暂不提供构建与自动更新。
+> CI 同时产出 macOS Apple Silicon（`darwin-aarch64`）与 Intel（`darwin-x86_64`）两份 dmg，客户端按运行时的 `Abi` 选择对应的 `latest.json` 平台键。
 
 ---
 
@@ -158,11 +162,12 @@ just ci   # flutter analyze + dart format 检查 + flutter test
 CI（`.github/workflows/build.yml`）在 PR、`v*` 标签和手动触发时运行：
 
 - `check`（ubuntu-latest）：格式检查、`flutter analyze`、`flutter test`；tag 构建时校验 tag 与 `pubspec.yaml` 的版本一致
-- `build`：三平台矩阵构建并上传产物
-  - macOS（`macos-latest`，arm64）：`devops-client-darwin-aarch64.dmg`
+- `build`：四平台矩阵构建并上传产物
+  - macOS Apple Silicon（`macos-latest`，arm64）：`devops-client-darwin-aarch64.dmg`
+  - macOS Intel（`macos-15-intel`，x86_64）：`devops-client-darwin-x86_64.dmg`
   - Linux（`ubuntu-latest`，x64）：`devops-client-linux-x86_64.tar.gz`
   - Windows（`windows-latest`，x64）：`devops-client-windows-x86_64.zip`
-- `release`（仅 `v*` 标签）：下载三平台产物，生成含 SHA-256 与下载地址的 `latest.json`，创建 GitHub Release 并上传全部文件
+- `release`（仅 `v*` 标签）：下载全部产物，生成含 SHA-256 与下载地址的 `latest.json`，创建 GitHub Release 并上传全部文件
 
 ### 发布新版本
 

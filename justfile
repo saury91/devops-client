@@ -45,6 +45,22 @@ clean:
 # Full build flow: check, test, then build
 verify: check fmt test build
 
+# Package a release dmg for the current Mac architecture into dist/
+package: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    arch="$(uname -m)"
+    case "$arch" in
+    arm64) key="darwin-aarch64" ;;
+    x86_64) key="darwin-x86_64" ;;
+    *) echo "unsupported macOS architecture: $arch" >&2; exit 1 ;;
+    esac
+    mkdir -p dist
+    hdiutil create -volname "DevOps Client" \
+        -srcfolder "build/macos/Build/Products/Release/DevOps Client.app" \
+        -ov -format UDZO "dist/devops-client-$key.dmg"
+    echo "dist/devops-client-$key.dmg"
+
 # Open the built macOS app
 run:
     open "build/macos/Build/Products/Release/DevOps Client.app"

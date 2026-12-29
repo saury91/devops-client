@@ -50,6 +50,8 @@ jobs:
         include:
           - platform: macos-latest
             key: darwin-aarch64
+          - platform: macos-15-intel
+            key: darwin-x86_64
           - platform: ubuntu-latest
             key: linux-x86_64
           - platform: windows-latest
@@ -82,8 +84,16 @@ jobs:
         run: |
           set -euo pipefail
           arch="$(uname -m)"
-          if [ "$arch" != "arm64" ]; then
-            echo "::error::Expected arm64 macOS runner for darwin-aarch64, got $arch"
+          case "${{ matrix.key }}" in
+            darwin-aarch64) expected="arm64" ;;
+            darwin-x86_64) expected="x86_64" ;;
+            *)
+              echo "::error::Unknown macOS matrix key: ${{ matrix.key }}"
+              exit 1
+              ;;
+          esac
+          if [ "$arch" != "$expected" ]; then
+            echo "::error::Expected $expected macOS runner for ${{ matrix.key }}, got $arch"
             exit 1
           fi
 
@@ -148,6 +158,7 @@ jobs:
           )
           files = {
               "darwin-aarch64": "devops-client-darwin-aarch64.dmg",
+              "darwin-x86_64": "devops-client-darwin-x86_64.dmg",
               "linux-x86_64": "devops-client-linux-x86_64.tar.gz",
               "windows-x86_64": "devops-client-windows-x86_64.zip",
           }
@@ -166,7 +177,9 @@ jobs:
           body: |
             ## Install
 
-            **macOS (Apple Silicon)**: Download the `.dmg`, open it, and drag `DevOps Client.app` to `/Applications`.
+            **macOS (Apple Silicon)**: Download `devops-client-darwin-aarch64.dmg`, open it, and drag `DevOps Client.app` to `/Applications`.
+
+            **macOS (Intel)**: Download `devops-client-darwin-x86_64.dmg`, open it, and drag `DevOps Client.app` to `/Applications`.
             If you see "app is damaged", run:
             ```
             xattr -cr "/Applications/DevOps Client.app"

@@ -27,7 +27,7 @@ class DeviceIdentity {
 class IdentityService {
   static final _ed25519 = Ed25519();
   static final _random = Random.secure();
-  static const String buildVersion = '0.2.0';
+  static const String buildVersion = '0.2.2';
 
   final ConfigService configService;
   final String dir;
