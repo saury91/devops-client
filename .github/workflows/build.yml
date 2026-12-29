@@ -115,9 +115,14 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           if [ "$RUNNER_OS" = "macOS" ]; then
+            rm -rf dist/dmg-root
+            mkdir -p dist/dmg-root
+            cp -R "build/macos/Build/Products/Release/DevOps Client.app" dist/dmg-root/
+            ln -s /Applications dist/dmg-root/Applications
             hdiutil create -volname "DevOps Client" \
-              -srcfolder "build/macos/Build/Products/Release/DevOps Client.app" \
+              -srcfolder dist/dmg-root \
               -ov -format UDZO "dist/devops-client-${{ matrix.key }}.dmg"
+            rm -rf dist/dmg-root
           elif [ "$RUNNER_OS" = "Windows" ]; then
             powershell -NoProfile -Command \
               "Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath 'dist/devops-client-${{ matrix.key }}.zip'"

@@ -56,9 +56,14 @@ package: build
     *) echo "unsupported macOS architecture: $arch" >&2; exit 1 ;;
     esac
     mkdir -p dist
+    rm -rf dist/dmg-root
+    mkdir -p dist/dmg-root
+    cp -R "build/macos/Build/Products/Release/DevOps Client.app" dist/dmg-root/
+    ln -s /Applications dist/dmg-root/Applications
     hdiutil create -volname "DevOps Client" \
-        -srcfolder "build/macos/Build/Products/Release/DevOps Client.app" \
+        -srcfolder dist/dmg-root \
         -ov -format UDZO "dist/devops-client-$key.dmg"
+    rm -rf dist/dmg-root
     echo "dist/devops-client-$key.dmg"
 
 # Open the built macOS app
